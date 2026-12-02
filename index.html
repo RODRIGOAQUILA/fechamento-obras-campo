@@ -1256,24 +1256,29 @@ function renderSummary(){
   renderAssetSummary();
 }
 function renderMaterialSummary(){
-  const agg={};
-  app.points.forEach(p=>pointMaterials(p).forEach(m=>{
-    const k=m.name+"|"+m.unit;
-    if(!agg[k])agg[k]={name:m.name,unit:m.unit,qty:0};
-    agg[k].qty+=Number(m.qty)||0;
-  }));
-  const arr=Object.values(agg).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+  const agg=new Map();
+  const add=m=>{
+    const code=String(m.code||"").trim();
+    const name=String(m.name||m.label||"Material não informado");
+    const unit=String(m.unit||"");
+    const k=JSON.stringify([code||name,unit]);
+    if(!agg.has(k))agg.set(k,{code,name,unit,qty:0});
+    agg.get(k).qty+=Number(m.qty)||0;
+  };
+  app.points.forEach(p=>pointMaterials(p).forEach(add));
+  app.segments.forEach(s=>(s.materials||[]).forEach(add));
+  const arr=Array.from(agg.values()).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")||a.code.localeCompare(b.code,"pt-BR"));
   materialSummary.innerHTML=arr.length?"":'<div class="empty">Nenhum material apontado.</div>';
   arr.forEach(x=>{
     const div=document.createElement("div");div.className="list-card";
-    div.innerHTML=`<div class="row" style="justify-content:space-between"><b>${escapeHtml(x.name)}</b><b>${x.qty} ${escapeHtml(x.unit)}</b></div>`;
+    div.innerHTML=`<div class="row" style="justify-content:space-between"><div><b>${escapeHtml(x.code||"SEM CÓDIGO")}</b><div class="meta">${escapeHtml(x.name)}</div></div><b>${x.qty.toLocaleString("pt-BR",{maximumFractionDigits:10})} ${escapeHtml(x.unit)}</b></div>`;
     materialSummary.appendChild(div);
   });
 }
 
 function pointSummaryCard(p){
   const ids=pointAssets(p).filter(x=>x.number).map(x=>`<li><b>${escapeHtml(x.type)}:</b> ${escapeHtml(x.number)}</li>`).join("");
-  const mats=pointMaterials(p).map(m=>`<li>${escapeHtml(m.name)} — <b>${m.qty} ${escapeHtml(m.unit)}</b></li>`).join("");
+  const mats=pointMaterials(p).map(m=>`<li>${escapeHtml(`${m.code||""}${m.code?" - ":""}${m.name||""}`)} — <b>${m.qty} ${escapeHtml(m.unit)}</b></li>`).join("");
   const srvs=pointServices(p).map(s=>`<li>${escapeHtml(`${s.code}${s.code?" - ":""}${s.name||s.label||""}`)}</li>`).join("");
   const subs=normalizeSubpointsFromPoint(p).map((sp,i)=>{
     const act=sp.action==="OUTRO"?(sp.otherAction||"OUTRO"):sp.action;
@@ -1333,7 +1338,7 @@ function renderSummaryPoints(){
         .map(x=>`<li><b>${escapeHtml(x.type)}:</b> ${escapeHtml(x.number)}</li>`).join("");
 
       const mats=pointMaterials(p)
-        .map(m=>`<li>${escapeHtml(m.name)} — <b>${m.qty} ${escapeHtml(m.unit)}</b></li>`).join("");
+        .map(m=>`<li>${escapeHtml(`${m.code||""}${m.code?" - ":""}${m.name||""}`)} — <b>${m.qty} ${escapeHtml(m.unit)}</b></li>`).join("");
 
       const srvs=pointServices(p)
         .map(s=>`<li>${escapeHtml(`${s.code}${s.code?" - ":""}${s.name||s.label||""}`)}</li>`).join("");
